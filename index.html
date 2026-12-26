@@ -207,6 +207,7 @@ kbd{font:inherit;border:1px solid var(--line);background:var(--panel2);border-ra
             <label class="check"><input type="checkbox" id="novelDash" checked> ダッシュを「――」へ</label>
             <label class="check"><input type="checkbox" id="novelTrim" checked> 行末の余計な空白を削除</label>
             <label class="check"><input type="checkbox" id="novelWebBlank"> 段落ごとに空行を1行入れる（会話文の連続は除く）</label>
+            <label class="check"><input type="checkbox" id="novelDialogueBlank"> 会話文の前後だけ空行</label>
           </div>
           <button class="btn primary" id="novelFormatBtn" style="width:100%">選択した設定で小説整形</button>
           <div class="preset-note">標準設定は紙の小説寄りです。「段落ごとに空行を1行入れる（会話文の連続は除く）」を有効にするとWeb小説風になります。</div>
@@ -217,6 +218,7 @@ kbd{font:inherit;border:1px solid var(--line);background:var(--panel2);border-ra
           <button class="tool" data-action="unindentDialogue">会話文の字下げ解除<small>「」『』などの先頭空白を削除</small></button>
           <button class="tool" data-action="removeNovelIndent">文頭の字下げを解除<small>全角1マスをまとめて削除</small></button>
           <button class="tool" data-action="addParagraphBlank">段落間に空行<small>連続する会話文の間は空けない</small></button>
+          <button class="tool" data-action="dialogueBlank">会話文の前後だけ空行<small>地の文同士・会話文同士は詰める</small></button>
           <button class="tool" data-action="normalizeDash">ダッシュを統一<small>— / ―― / -- → ――</small></button>
         </div>
       </section>
@@ -375,6 +377,16 @@ kbd{font:inherit;border:1px solid var(--line);background:var(--panel2);border-ra
     return /^[「『]/.test(s);
   }
 
+  function dialogueBlankText(t){
+    const lines = t.replace(/\r\n?/g,'\n').split('\n').filter(line => line.trim() !== '');
+    const out = [];
+    for(let i=0; i<lines.length; i++){
+      if(i && isDialogueLine(lines[i-1]) !== isDialogueLine(lines[i])) out.push('');
+      out.push(lines[i]);
+    }
+    return out.join('\n');
+  }
+
   function addParagraphBlankText(t){
     const lines = t.replace(/\r\n?/g,'\n').split('\n');
     const contentLines = lines
@@ -422,6 +434,7 @@ kbd{font:inherit;border:1px solid var(--line);background:var(--panel2);border-ra
     }).join('\n'),
     removeNovelIndent: t => t.replace(/\r\n?/g,'\n').split('\n').map(line => line.replace(/^\u3000/, '')).join('\n'),
     addParagraphBlank: t => addParagraphBlankText(t),
+    dialogueBlank: t => dialogueBlankText(t),
     normalizeDash: t => normalizeNovelDash(t),
     removeBlank: t => t.split(/\r\n?|\n/).filter(line => line.trim() !== '').join('\n'),
     limitBlank: t => t.replace(/\r\n?/g,'\n').replace(/\n[ \t\u3000]*\n(?:[ \t\u3000]*\n)+/g,'\n\n'),
@@ -458,6 +471,9 @@ kbd{font:inherit;border:1px solid var(--line);background:var(--panel2);border-ra
     });
   });
 
+  for(const [a,b] of [['novelWebBlank','novelDialogueBlank'],['novelDialogueBlank','novelWebBlank']]){
+    document.getElementById(a).addEventListener('change', e => { if(e.target.checked) document.getElementById(b).checked = false; });
+  }
   document.getElementById('novelFormatBtn').addEventListener('click', () => {
     let t = editor.value.replace(/\r\n?/g,'\n');
 
@@ -486,7 +502,9 @@ kbd{font:inherit;border:1px solid var(--line);background:var(--panel2);border-ra
       }).join('\n');
     }
 
-    if(document.getElementById('novelWebBlank').checked){
+    if(document.getElementById('novelDialogueBlank').checked){
+      t = dialogueBlankText(t);
+    }else if(document.getElementById('novelWebBlank').checked){
       t = addParagraphBlankText(t);
     }
 
